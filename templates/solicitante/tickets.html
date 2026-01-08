@@ -1,0 +1,191 @@
+<!-- templates/solicitante/tickets.html (actualizado: botón Encuesta usa ruta nueva y evita duplicados) -->
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Solicitante · Mis tickets</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/solicitante.css') }}">
+  <style>
+    .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px}
+    .tab-btn{padding:10px 14px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--brand);font-weight:800;cursor:pointer}
+    .tab-btn.active{background:linear-gradient(180deg,var(--brand2),var(--brand));color:#fff;border-color:transparent}
+    .tab-panel{display:none}.tab-panel.active{display:block}
+    .table{width:100%;border-collapse:collapse}
+    .table th,.table td{padding:10px 12px;border-bottom:1px solid var(--line);font-size:14px}
+    .table th{text-align:left;background:#fbf7f8;color:#4a0c16;font-weight:800}
+    .kpis{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 12px}
+    .kpi{padding:8px 12px;border-radius:10px;background:#fff;border:1px solid var(--line);font-weight:800;color:#5a0f1d}
+    .muted{color:var(--muted)}
+    .btn{height:32px;display:inline-flex;align-items:center;justify-content:center;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:#fff;font-weight:800;color:#5a0f1d;cursor:pointer}
+    .btn-primary{background:linear-gradient(180deg,var(--brand2),var(--brand));border:none;color:#fff;box-shadow:0 6px 14px rgba(90,15,29,.18)}
+    .badge-ok{display:inline-block;padding:2px 8px;border-radius:999px;background:#e8f7ec;color:#0e7a39;font-weight:800;font-size:12px}
+  </style>
+</head>
+<body>
+  <header class="site-header hero">
+    <div class="container brand-row"><div class="hero-title"><h1 class="site-title">SOLICITANTE</h1></div></div>
+  </header>
+  <nav class="sol-nav container">
+    <a class="nav-link" href="{{ url_for('solicitante_form') }}">Nueva solicitud</a>
+    <a class="nav-link active" href="{{ url_for('solicitante_tickets') }}">Mis tickets</a>
+    <a class="nav-link nav-link--logout" href="{{ url_for('logout') }}">Salir</a>
+  </nav>
+
+  <section class="card container">
+    <div class="section-bar">
+      <span class="section-title">Mis tickets</span>
+      <span class="badge badge-auto" id="ticketsInfo">Cargando…</span>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi">Pendientes: <span id="kpiPend">0</span></div>
+      <div class="kpi">En curso: <span id="kpiCurso">0</span></div>
+      <div class="kpi">Finalizados: <span id="kpiDone">0</span></div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="pendientes">Pendientes</button>
+      <button class="tab-btn" data-tab="curso">En curso</button>
+      <button class="tab-btn" data-tab="finalizados">Finalizados</button>
+    </div>
+
+    <!-- Pendientes -->
+    <div id="tab-pendientes" class="tab-panel active">
+      <table class="table" id="tblPendientes">
+        <thead>
+          <tr><th>ID</th><th>Asunto</th><th>Estado</th><th>Fecha</th><th>Técnico</th></tr>
+        </thead>
+        <tbody><tr><td colspan="5" class="muted">Cargando…</td></tr></tbody>
+      </table>
+    </div>
+
+    <!-- En curso -->
+    <div id="tab-curso" class="tab-panel">
+      <table class="table" id="tblCurso">
+        <thead>
+          <tr><th>ID</th><th>Asunto</th><th>Estado</th><th>Fecha</th><th>Técnico</th></tr>
+        </thead>
+        <tbody><tr><td colspan="5" class="muted">Cargando…</td></tr></tbody>
+      </table>
+    </div>
+
+    <!-- Finalizados (RESUELTO + CANCELADO) -->
+    <div id="tab-finalizados" class="tab-panel">
+      <table class="table" id="tblFinalizados">
+        <thead>
+          <tr><th>ID</th><th>Asunto</th><th>Estado</th><th>Fecha</th><th>Técnico</th><th>Encuesta</th></tr>
+        </thead>
+        <tbody><tr><td colspan="6" class="muted">Cargando…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <script>
+    const tblPend  = document.querySelector('#tblPendientes tbody');
+    const tblCurso = document.querySelector('#tblCurso tbody');
+    const tblFinal = document.querySelector('#tblFinalizados tbody');
+
+    const kpiPend  = document.getElementById('kpiPend');
+    const kpiCurso = document.getElementById('kpiCurso');
+    const kpiDone  = document.getElementById('kpiDone');
+
+    const ticketsInfo = document.getElementById('ticketsInfo');
+
+  function encuesta(id){
+    // Abre en la MISMA pestaña con la ruta real del backend
+    window.location.href = '/solicitante/encuesta/' + encodeURIComponent(id);
+    // Alternativas equivalentes:
+    // window.location.assign('/solicitante/encuesta/' + encodeURIComponent(id));
+    // location.replace('/solicitante/encuesta/' + encodeURIComponent(id)); // si no quieres que el usuario vuelva con “Atrás”
+  }
+
+
+    function tdTechName(r){ return r.tecnico || '-'; }
+
+    async function listarTickets(estado){
+      ticketsInfo.textContent = "Cargando…";
+      try{
+        const rows = await fetch(`/api/mis-tickets?estado=${encodeURIComponent(estado)}`, {
+          headers: { Accept:'application/json' }
+        }).then(r=>r.json());
+
+        let tb, emptyLabel = '';
+        if(estado === 'EN_CURSO'){ tb = tblCurso; emptyLabel = 'en curso'; }
+        else if(estado === 'FINALIZADOS'){ tb = tblFinal; emptyLabel = 'finalizados'; }
+        else { tb = tblPend; emptyLabel = 'pendientes'; }
+
+        tb.innerHTML = '';
+
+        if(!rows.length){
+          const cols = (estado==='FINALIZADOS') ? 6 : 5;
+          tb.innerHTML = `<tr><td colspan="${cols}" class="muted">Sin tickets ${emptyLabel}.</td></tr>`;
+        }else{
+          rows.forEach(r=>{
+            if(estado === 'FINALIZADOS'){
+              const puedeEncuesta = (r.estado === 'RESUELTO') && !r.encuestada;
+              const encuestaTd = (r.estado !== 'RESUELTO')
+                    ? '—'
+                    : (r.encuestada ? '<span class="badge-ok">Respondida</span>'
+                                    : `<button class="btn btn-primary" onclick="encuesta(${r.id})">Encuesta</button>`);
+              const tr = document.createElement('tr');
+              tr.innerHTML = `
+                <td>${r.id}</td>
+                <td>${r.asunto || '(sin asunto)'}<div class="muted" style="font-size:12px">${r.solicitante_nombre || ''}</div></td>
+                <td>${r.estado}</td>
+                <td>${r.creado_en || r.creado_at || '-'}</td>
+                <td>${tdTechName(r)}</td>
+                <td>${encuestaTd}</td>`;
+              tb.appendChild(tr);
+            } else {
+              const tr = document.createElement('tr');
+              tr.innerHTML = `
+                <td>${r.id}</td>
+                <td>${r.asunto || '(sin asunto)'}<div class="muted" style="font-size:12px">${r.solicitante_nombre || ''}</div></td>
+                <td>${r.estado}</td>
+                <td>${r.creado_en || r.creado_at || '-'}</td>
+                <td>${tdTechName(r)}</td>`;
+              tb.appendChild(tr);
+            }
+          });
+        }
+
+        if(estado === 'PENDIENTE')    kpiPend.textContent = rows.length;
+        if(estado === 'EN_CURSO')     kpiCurso.textContent = rows.length;
+        if(estado === 'FINALIZADOS')  kpiDone.textContent = rows.length;
+
+        ticketsInfo.textContent = "Actualizado";
+      }catch(e){
+        ticketsInfo.textContent = "Error al cargar";
+      }
+    }
+
+    // Tabs
+    document.addEventListener('click',(ev)=>{
+      const b = ev.target.closest('.tab-btn'); if(!b) return;
+      const wrap = b.parentElement;
+
+      wrap.querySelectorAll('.tab-btn').forEach(x=>x.classList.remove('active'));
+      b.classList.add('active');
+
+      const card = wrap.parentElement;
+      card.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+      const panel = card.querySelector('#tab-' + b.dataset.tab);
+      panel && panel.classList.add('active');
+
+      if(b.dataset.tab === 'pendientes')  listarTickets('PENDIENTE');
+      if(b.dataset.tab === 'curso')       listarTickets('EN_CURSO');
+      if(b.dataset.tab === 'finalizados') listarTickets('FINALIZADOS'); // RESUELTO + CANCELADO
+    });
+
+    // Carga inicial
+    (async function(){
+      await listarTickets('PENDIENTE');
+      await listarTickets('EN_CURSO');
+      await listarTickets('FINALIZADOS');
+    })();
+  </script>
+</body>
+</html>

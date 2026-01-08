@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MADI — Panel Admin · Usuarios</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@700;800&display=swap"
+        rel="stylesheet">
+</head>
+
+<body>
+    <div class="layout">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="logo">MADI</div>
+                <div class="subtitle">Panel de Administración</div>
+            </div>
+
+            <nav class="menu">
+                <a class="item" href="{{ url_for('admin_dashboard') }}">Dashboard</a>
+                <a class="item active" href="{{ url_for('admin_usuarios') }}">Usuarios</a>
+                <a class="item" href="{{ url_for('admin_tickets') }}">Tickets</a>
+                <a class="item" href="{{ url_for('admin_reportes') }}">Reportes</a>
+                <a class="item" href="{{ url_for('admin_areas') }}">Áreas</a>
+                <a class="item" href="{{ url_for('admin_config') }}">Configuración</a>
+            </nav>
+
+        </aside>
+
+        <!-- Contenido principal -->
+        <main class="main">
+            <header class="topbar">
+                <h1 class="h1">Usuarios</h1>
+                <div class="top-actions">
+                    <span class="badge">ADMIN</span>
+                </div>
+            </header>
+
+            <!-- Tarjeta: Alta de usuario -->
+            <section class="card">
+                <h2 class="card-title">Agregar usuario</h2>
+                <p class="card-subtitle">Crea cuentas y asigna rol y área. El correo es opcional.</p>
+
+                <form id="form-usuario" class="grid">
+                    <div class="field">
+                        <label>Usuario <span class="req">*</span></label>
+                        <input type="text" name="username" placeholder="p.ej. jgonzalez" minlength="3" required>
+                    </div>
+
+                    <div class="field">
+                        <label>Correo (opcional)</label>
+                        <input type="email" name="email" placeholder="p.ej. juan@gob.mx">
+                    </div>
+
+                    <div class="field">
+                        <label>Rol <span class="req">*</span></label>
+                        <select name="role_id" required>
+                            <option value="" disabled selected>Selecciona rol</option>
+                            {% for r in roles %}
+                            <option value="{{r.id}}">{{r.nombre}}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="field">
+                        <label>Área (opcional)</label>
+                        <select name="area_id">
+                            <option value="" selected>— Sin área —</option>
+                            {% for a in areas %}
+                            <option value="{{a.id}}">{{a.nombre}}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="field password">
+                        <label>Contraseña <span class="req">*</span></label>
+                        <div class="pwd-wrap">
+                            <input type="text" name="password" id="password" placeholder="Mínimo 8 caracteres"
+                                minlength="8" required>
+                            <button type="button" class="btn ghost" id="btn-gen">Generar</button>
+                            <button type="button" class="btn ghost" id="btn-copy">Copiar</button>
+                        </div>
+                        <small id="pwd-hint" class="hint">Incluye mayúsculas, minúsculas y números.</small>
+                    </div>
+
+                    <div class="actions">
+                        <button class="btn primary" id="btn-save" type="submit">Guardar usuario</button>
+                        <span id="form-msg" class="msg"></span>
+                    </div>
+                </form>
+            </section>
+
+            <!-- Tarjeta: Listado -->
+            <section class="card">
+                <div class="card-head">
+                    <h2 class="card-title">Listado de usuarios</h2>
+                    <input class="search" id="q" type="search" placeholder="Buscar por usuario/correo/área/rol">
+                </div>
+
+                <div class="table-wrap">
+                    <table class="table" id="tbl-usuarios" aria-label="Usuarios">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Usuario</th>
+                                <th>Correo</th>
+                                <th>Rol</th>
+                                <th>Área</th>
+                                <th>Estado</th>
+                                <th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody><!-- JS rellena --></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <footer class="footer">
+                <small>© <span id="y"></span> MADI</small>
+            </footer>
+        </main>
+    </div>
+
+    <!-- ============ MODAL EDICIÓN ============ -->
+    <div id="modal-edit" class="modal" aria-hidden="true">
+        <div class="modal__overlay" data-close="1"></div>
+        <div class="modal__content" role="dialog" aria-modal="true" aria-labelledby="edit-title">
+            <header class="modal__header">
+                <h3 id="edit-title">Editar usuario</h3>
+                <button class="modal__close" data-close="1" aria-label="Cerrar">×</button>
+            </header>
+
+            <form id="form-edit" class="grid">
+                <input type="hidden" id="edit-id">
+
+                <div class="field">
+                    <label>Usuario <span class="req">*</span></label>
+                    <input type="text" id="edit-username" minlength="3" required>
+                </div>
+
+                <div class="field">
+                    <label>Correo (opcional)</label>
+                    <input type="email" id="edit-email" placeholder="p.ej. juan@gob.mx">
+                </div>
+
+                <div class="field">
+                    <label>Rol <span class="req">*</span></label>
+                    <select id="edit-role" required>
+                        <option value="" disabled>Selecciona rol</option>
+                        {% for r in roles %}
+                        <option value="{{r.id}}">{{r.nombre}}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label>Área (opcional)</label>
+                    <select id="edit-area">
+                        <option value="">— Sin área —</option>
+                        {% for a in areas %}
+                        <option value="{{a.id}}">{{a.nombre}}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label>Nueva contraseña (opcional)</label>
+                    <input type="text" id="edit-password" placeholder="Déjalo vacío para no cambiar">
+                    <small class="hint">Mínimo 8 caracteres si decides cambiarla.</small>
+                </div>
+
+                <div class="actions">
+                    <button class="btn primary" id="btn-update" type="submit">Guardar cambios</button>
+                    <button class="btn ghost" type="button" data-close="1">Cancelar</button>
+                    <span id="edit-msg" class="msg"></span>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Inyecta rutas reales de la API (evita fallos de path) -->
+    <script>
+      window.API = {
+        LIST: "{{ url_for('api_list_usuarios') }}",
+        GET: "{{ url_for('api_get_usuario', uid=0) }}".replace('0', '__ID__'),
+        ESTADO: "{{ url_for('api_toggle_estado', uid=0) }}".replace('0', '__ID__'),
+        UPDATE: "{{ url_for('api_update_usuario', uid=0) }}".replace('0', '__ID__')
+      };
+    </script>
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

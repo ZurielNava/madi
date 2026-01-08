@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MADI — Panel Admin · Dashboard</title>
+
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@700;800&display=swap"
+    rel="stylesheet">
+</head>
+
+<body>
+  <div class="layout">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="logo">MADI</div>
+        <div class="subtitle">Panel de Administración</div>
+      </div>
+
+      <nav class="menu">
+        <a class="item" href="{{ url_for('admin_dashboard') }}">Dashboard</a>
+        <a class="item active" href="{{ url_for('admin_usuarios') }}">Usuarios</a>
+        <a class="item" href="{{ url_for('admin_tickets') }}">Tickets</a>
+        <a class="item" href="{{ url_for('admin_reportes') }}">Reportes</a>
+        <a class="item" href="{{ url_for('admin_areas') }}">Áreas</a>
+        <a class="item" href="{{ url_for('admin_config') }}">Configuración</a>
+      </nav>
+
+    </aside>
+
+    <!-- Contenido -->
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <h1 class="h1">Dashboard</h1>
+          <p class="muted">Estado general del sistema</p>
+        </div>
+        <div class="top-actions">
+          <span class="badge">ADMIN</span>
+          <span class="user-pill">👋 {{ user or 'Admin' }}</span>
+        </div>
+      </header>
+
+      <!-- KPIs -->
+      <section class="card">
+        <div class="kpis kpis--rich">
+          <div class="kpi">
+            <div class="kpi-ico">👥</div>
+            <div class="kpi-n">{{ (total|default('-')) }}</div>
+            <div class="kpi-l">Usuarios totales</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-ico">✅</div>
+            <div class="kpi-n">{{ (activos|default('-')) }}</div>
+            <div class="kpi-l">Activos</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-ico">⛔</div>
+            <div class="kpi-n">{{ (inactivos|default('-')) }}</div>
+            <div class="kpi-l">Inactivos</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-ico">🛡️</div>
+            <div class="kpi-n">{{ (roles|default('-')) }}</div>
+            <div class="kpi-l">Roles</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-ico">🏢</div>
+            <div class="kpi-n">{{ (areas|default('-')) }}</div>
+            <div class="kpi-l">Áreas</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Visualizaciones -->
+      <section class="grid-2">
+        <!-- Donut activos/inactivos -->
+        <div class="card">
+          <h2 class="card-title">Usuarios — Activos vs Inactivos</h2>
+          {% set total_u = (activos or 0) + (inactivos or 0) %}
+          {% set p = ( ( (activos or 0) * 100 // total_u ) if total_u > 0 else 0 ) %}
+          <div class="donut-wrap">
+            <div class="donut" data-donut style="--p: {{ p }}%;">
+              <div class="donut-center">
+                <div class="donut-n" id="donut-act">{{ (activos or 0) }}</div>
+                <div class="donut-l">Activos</div>
+              </div>
+            </div>
+            <ul class="legend">
+              <li><span class="dot on"></span> Activos: <strong id="leg-act">{{ (activos or 0) }}</strong></li>
+              <li><span class="dot off"></span> Inactivos: <strong id="leg-inact">{{ (inactivos or 0) }}</strong></li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Top roles -->
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">Top 5 roles por usuarios</h2>
+            <!-- Corregido: usa endpoint, no string de ruta -->
+            <a class="link" href="{{ url_for('admin_usuarios') }}">Ver usuarios</a>
+          </div>
+          <div id="bars-roles" class="bars">
+            <!-- JS podría rellenar con /api/usuarios -->
+            <div class="muted">Próximamente: gráfico de barras por rol.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Actividad reciente -->
+      <section class="card">
+        <div class="card-head">
+          <h2 class="card-title">Actividad reciente</h2>
+          <a class="link" href="{{ url_for('admin_usuarios') }}">Ver todo</a>
+        </div>
+        <ul id="recent-users" class="list">
+          <!-- JS podría consultar /api/usuarios y pintar -->
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title">Accesos rápidos</h2>
+        <div class="quick">
+          <a href="{{ url_for('admin_usuarios') }}" class="quick-item">
+            <div class="quick-title">Gestionar usuarios</div>
+            <div class="quick-sub">Alta, edición, estado y búsqueda</div>
+          </a>
+          <a href="{{ url_for('admin_reportes') }}" class="quick-item">
+            <div class="quick-title">Reportes</div>
+            <div class="quick-sub">Estadísticas e indicadores</div>
+          </a>
+          <a href="{{ url_for('admin_tickets') }}" class="quick-item">
+            <div class="quick-title">Tickets</div>
+            <div class="quick-sub">Atención y seguimiento</div>
+          </a>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <small>© <span id="y"></span> MADI</small>
+      </footer>
+    </main>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+
+</html>
